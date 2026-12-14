@@ -10,7 +10,35 @@ permissions:
   contents: write
 
 jobs:
+  # Úlohy spouští včas počítač (nastroje-claude/spoustec.py), cron je záloha.
+  # GitHub ho zdržuje o hodiny, takže by jinak práci udělal podruhé.
+  brana:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      pustit: ${{ steps.kontrola.outputs.pustit }}
+    steps:
+      - name: Proběhlo už?
+        id: kontrola
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pustit=ano
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            od=$(date -u -d '36 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+            pocet=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily_digest.yml/runs?created=%3E$od&per_page=50" \
+              --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | select(.conclusion == \"success\" or .status != \"completed\") | select(.display_title | startswith(\"Nanečisto\") | not)] | length") || pocet=0
+            if [ "$pocet" -gt 0 ]; then
+              echo "Už proběhlo, opožděný cron nic nedělá."
+              pustit=ne
+            fi
+          fi
+          echo "pustit=$pustit" >> "$GITHUB_OUTPUT"
+
   send-digest:
+    needs: brana
+    if: needs.brana.outputs.pustit == 'ano'
     runs-on: ubuntu-latest
 
     steps:
