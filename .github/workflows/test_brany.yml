@@ -1,0 +1,15 @@
+name: Test brany
+on: workflow_dispatch
+jobs:
+  brana:
+    outputs:
+      pustit: ${{ steps.kontrola.outputs.pustit }}
+    permissions:
+      actions: read
+    runs-on: ubuntu-latest
+    steps:
+    - env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      id: kontrola
+      name: Proběhlo už?
+      run: "pustit=ano\nif [ 1 = 1 ]; then\n  od=$(date -u -d '36 hours ago' +%Y-%m-%dT%H:%M:%SZ)\n  pocet=$(gh api \"repos/$GITHUB_REPOSITORY/actions/workflows/daily_digest.yml/runs?created=%3E$od&per_page=50\" \\\n    --jq \"[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | select(.conclusion == \\\"success\\\" or .status != \\\"completed\\\") | select(.display_title | startswith(\\\"Nanečisto\\\") | not)] | length\") \n  if [ \"$pocet\" -gt 0 ]; then\n    echo \"Už proběhlo, opožděný cron nic nedělá.\"\n    pustit=ne\n  fi\nfi\necho \"pustit=$pustit\" >> \"$GITHUB_OUTPUT\"\necho \"VYSLEDEK pocet=$pocet pustit=$pustit\"\ntest \"$pustit\" = ne\n"
